@@ -10,6 +10,29 @@ A 3D survival-horror prototype made in **Godot 4.3 with GDScript** for the HCI F
 
 ---
 
+## Quick Start
+
+### Option 1: Play immediately on Windows (no Godot required)
+
+A self-contained 64-bit Windows executable (`DeepRoom.exe`) is included in the repository root (stored via Git LFS):
+
+1. **Download [`DeepRoom.exe`](https://github.com/jewidan-2005/deeproom/raw/master/DeepRoom.exe)** directly, or clone the repo with Git LFS:
+   ```bash
+   git clone https://github.com/jewidan-2005/deeproom.git
+   ```
+2. Double-click **`DeepRoom.exe`** to launch straight into the Main Menu.
+   - *Note:* If Windows SmartScreen warns about an unrecognized app, click **More info → Run anyway**.
+   - *Note:* GitHub's **Download ZIP** button does not include Git LFS binaries—use the direct `DeepRoom.exe` download link above or `git clone` instead.
+
+### Option 2: Run from source (Windows / macOS / Linux)
+
+1. Install **Godot 4.3+** (standard build, not .NET; built and exported with **Godot 4.7.2**).
+2. Open Godot → **Import** → select `project.godot` → press **F5** (or run `godot --path .` from the repo root).
+
+**Controls at a glance:** `WASD` Move · `Mouse` Look · `Shift` Sprint · `E` Interact / Hold at main gate · `F` Flashlight · `TAB`/`C` Security Cameras · `ESC`/`P` Pause (see [How to play](#2-how-to-play) for full rules).
+
+---
+
 ## 1. The story
 
 Lab DEEPROOM sits in an abandoned industrial zone. It ran secret experiments on animals. The
@@ -43,11 +66,17 @@ away. While you watch the cameras Sam stands still, but the creatures keep movin
 
 **Score.** Sample +100 · Keycard +250 · Floor cleared +500, plus a speed bonus · Escape +1000, plus 250 per life left.
 
-## 3. Running the project
+## 3. Running & exporting the project
 
-1. Install **Godot 4.3** or newer (standard build, not .NET).
-2. Open Godot, click **Import**, pick this folder's `project.godot`, then click **Run** (F5).
-3. The game starts on the Main Menu.
+* **Quick play (Windows):** Run [`DeepRoom.exe`](./DeepRoom.exe) in the repository root (see [Quick Start](#quick-start)).
+* **From source (any OS):**
+  1. Install **Godot 4.3** or newer (standard build, not .NET; exported with **4.7.2**).
+  2. Open Godot, click **Import**, pick this folder's `project.godot`, then click **Run** (F5).
+  3. The game starts on the Main Menu.
+* **Rebuilding `DeepRoom.exe`:** A Windows Desktop preset (`export_presets.cfg`) is included with `embed_pck=true`. Open **Project → Export → Windows Desktop** in Godot or run:
+  ```bash
+  godot --headless --export-release "Windows Desktop" DeepRoom.exe
+  ```
 
 No external assets are needed. All textures, sounds and models are generated in code, so there
 are no licensing issues. The UI uses Godot's built-in default font.
@@ -55,6 +84,8 @@ are no licensing issues. The UI uses Godot's built-in default font.
 ## 4. Project structure
 
 ```
+DeepRoom.exe            Standalone Windows x64 executable (Git LFS)
+export_presets.cfg      Godot export preset for rebuilding DeepRoom.exe
 scenes/
   main_menu.tscn        Main menu (root node + script)
   game.tscn             One floor of the lab (root node + script)
