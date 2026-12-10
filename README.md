@@ -1,0 +1,135 @@
+# DEEPROOM
+
+*Three floors. One radio. Don't lose the signal.*
+
+A 3D survival-horror prototype made in **Godot 4.3 with GDScript** for the HCI Final Project.
+
+> **Note on the brief:** the requirements ask for a 2D game. DeepRoom is 3D, which is a deliberate
+> choice the group made. Everything else in the brief is implemented: the menus, control buttons,
+> status display, confirmation dialogs, feedback and the six HCI principles.
+
+---
+
+## 1. The story
+
+Lab DEEPROOM sits in an abandoned industrial zone. It ran secret experiments on animals. The
+experiments failed, and the creatures that came out of the tanks spread through all three floors
+and killed everyone. Only two people survived, locked in the **security camera room**:
+
+* **Nour, the Operator**, watches every camera feed and guides Sam over the radio.
+* **Sam, the Runner (you)**, has to get down all three floors to the **main gate** and radio for help.
+
+## 2. How to play
+
+| Goal on each floor | |
+|---|---|
+| 1 | Find the floor **KEYCARD** (blue, glowing). |
+| 2 | Reach the **exit door**. The red light turns green once you have the card. Press **E**. |
+| 3 | On Floor 1, **hold E** at the main gate to send the distress call (3.5 s). |
+
+| Key | Action |
+|---|---|
+| W A S D / Arrow keys | Move |
+| Mouse | Look |
+| Shift | Sprint (uses stamina, and **creatures hear it**) |
+| E | Interact / open door / hold to transmit |
+| F | Flashlight on/off (battery drains while on, recharges while off) |
+| TAB or C | **Security cameras**: Nour's top-down view of the whole floor |
+| ESC or P | Pause menu |
+
+**Rules.** You have 3 lives. When a creature catches you, you lose a life and go back to the
+stairwell. You keep any keycard you already picked up. Creatures spot a lit flashlight from further
+away. While you watch the cameras Sam stands still, but the creatures keep moving.
+
+**Score.** Sample +100 · Keycard +250 · Floor cleared +500, plus a speed bonus · Escape +1000, plus 250 per life left.
+
+## 3. Running the project
+
+1. Install **Godot 4.3** or newer (standard build, not .NET).
+2. Open Godot, click **Import**, pick this folder's `project.godot`, then click **Run** (F5).
+3. The game starts on the Main Menu.
+
+No external assets are needed. All textures, sounds and models are generated in code, so there
+are no licensing issues. The UI uses Godot's built-in default font.
+
+## 4. Project structure
+
+```
+scenes/
+  main_menu.tscn        Main menu (root node + script)
+  game.tscn             One floor of the lab (root node + script)
+scripts/
+  autoload/
+    settings.gd         Saved preferences + input map + best score
+    game_state.gd       Score, lives, level, timer (survives floor changes)
+    sfx.gd              All sound effects, synthesised at start-up
+  ui/
+    ui_theme.gd         ONE shared theme + button/label factory (consistency)
+    overlay.gd          Base class for every modal window
+    confirm_box.gd      "Are you sure?" dialog (error prevention)
+    settings_panel.gd   Settings window (shared by main menu and pause menu)
+    instructions_panel.gd
+    hearts.gd, logo.gd  Lives widget, animated logo
+  game/
+    game.gd             Rules, floors, cameras, Nour's radio hints
+    level_data.gd       The 3 floor maps (text grids) + story lines
+    level_builder.gd    Turns a text map into 3D walls, lights, doors and props
+    player.gd           First-person movement, stamina, flashlight
+    monster.gd          Creature AI: patrol, chase, search, stunned
+    pickup.gd           Samples, keycards, med-kits
+    hud.gd              Heads-up display + radio + camera-view overlay
+    pause_menu.gd       Pause menu
+    end_screen.gd       Win / Game Over screen
+shaders/
+  menu_bg.gdshader      CRT monitor background
+  cctv.gdshader         Security-camera post effect
+```
+
+## 5. Requirements checklist
+
+| Requirement (from the brief) | Where it is |
+|---|---|
+| **A. Main Menu**: title + logo, Start, Instructions, Settings, Exit | `main_menu.gd`. The animated eye/camera logo is in `logo.gd`. |
+| **B. Pause / Resume / Restart / Main Menu / Exit** | `pause_menu.gd`. There is also a clickable **PAUSE** button on the HUD. |
+| **C. Score, lives, timer, level, win/game-over message** | `hud.gd` (always on screen) and `end_screen.gd` |
+| **D. Confirmation before Exit / Restart** | `confirm_box.gd`, used by Restart, Main Menu and Exit |
+| **E. ESC opens/closes the pause menu** | `pause_menu.gd` (`_unhandled_input` / `_on_escape`) |
+| **F. Visible response to every important action** | See the Feedback row in the next table |
+
+## 6. HCI principles: what to say in the presentation
+
+| Principle | How DeepRoom applies it |
+|---|---|
+| **Visibility** | The HUD always shows the floor name, **Level X/3**, objective, keycard status (red MISSING / blue ACQUIRED), **timer**, **score**, **lives as hearts**, **threat level** (CALM / NEARBY / HUNTED), and the stamina and flashlight battery bars. A key-hint panel lists every control. The pause menu repeats the run status. The exit door's lamp shows locked (red) or unlocked (green). The camera view has a colour legend. |
+| **Feedback** | Every button has hover, pressed and focus states, a sound and a "pop" animation. Pickups play a sound and show a floating "+100 SAMPLE" toast while the score counts up. Getting caught flashes the screen red, shakes the camera and pulses the hearts. A heartbeat speeds up as creatures get closer, and creature eyes glow brighter when they hunt. Pressing E on a locked door gives "ACCESS DENIED" plus a buzz. The transmit progress bar fills while E is held. Win and lose each get a banner, a sound and their own end screen. |
+| **Error prevention** | Restart, Main Menu and Exit each open a confirmation that says exactly what will be lost (for example the current score). **Cancel has focus by default**, and the destructive button is red and on the right. ESC always means "cancel". Start Game locks the menu buttons so a double-click can't start two games. The game **auto-pauses when the window loses focus**. The transmit bar drains slowly instead of resetting if E is released. The flashlight refuses to turn on with an empty battery, with a sound. |
+| **User control & freedom** | Start, Pause (ESC, P or the HUD button), Resume (ESC again or the button), Restart, Main Menu and Exit are always available. Everything works with the mouse **or** the keyboard alone (arrows + Enter). Settings (volume, mouse sensitivity, fullscreen, head-bob, operator hints) apply live and are saved. You choose when to open the cameras. |
+| **Consistency** | One theme (`ui_theme.gd`) styles every screen. All dialogs share one base class (`overlay.gd`): same dim background, panel, title, button row, and ESC = back. Colours mean the same thing everywhere: **green** = safe/interactive, **red** = danger/destructive, **blue** = keycard/info, **yellow** = exit/warning. The same Settings window opens from the main menu and the pause menu. |
+| **Simplicity** | The goal is the same on every floor: keycard, then door. The instructions fit on one screen in four short sections. The HUD sits in the corners so the centre stays clear. Nour's radio hints tell you what to do next in plain words ("The keycard is to your left, about 12 meters"), and they can be switched off for a harder game. |
+
+## 7. Suggested demo video (2–3 min)
+
+| Time | Show | Narrator (rotate across members) |
+|---|---|---|
+| 0:00–0:20 | Main menu: hover buttons, open Instructions, open Settings and change volume | Story + main menu + consistency |
+| 0:20–0:35 | Click Exit, then **Cancel** | Error prevention |
+| 0:35–1:10 | Start the game: HUD, radio, pick up a sample (+100), press E at the locked door (denied) | Visibility + feedback |
+| 1:10–1:30 | Press TAB: camera view with red creatures, then TAB back | The two-survivor mechanic |
+| 1:30–1:50 | Pick up the keycard (light turns green), open the stairwell, floor-cleared banner | Feedback |
+| 1:50–2:10 | ESC: pause menu, Resume, ESC again, Restart, then Cancel in the confirmation | User control |
+| 2:10–2:40 | Get caught: red flash, lose a heart. Then show the Game Over or win screen | Win/lose messages |
+
+## 8. Possible Q&A
+
+* **Why 3D?** The idea of two survivors needs a contrast between Sam's dark, limited first-person
+  view and Nour's all-seeing camera view. The TAB switch between those two views is the core of the game.
+* **How does the creature AI work?** Each floor is a grid. Creatures use breadth-first search to
+  find paths, a raycast to check line of sight, and a small state machine
+  (patrol → chase → search → patrol). Sprinting creates a noise event that makes nearby creatures search.
+* **How would you add a new floor?** Add another text map to `level_data.gd`. The level builder
+  creates the 3D geometry from it automatically.
+
+## 9. Credits
+
+Code, procedural art and synthesised audio were written for this project. Godot Engine
+(MIT licence) and Godot's default font are used.
