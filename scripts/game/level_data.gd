@@ -29,9 +29,9 @@ const LEVELS := [
 			"###############",
 		],
 		"intro": [
-			"Ryan, can you hear me? It's John. I'm locked in the camera room - I can see every floor from here.",
-			"The stairwell door is sealed. Find this floor's KEYCARD first, then get to the door.",
-			"Press TAB any time to see what my cameras see. And Ryan... don't run unless you have to. They hear footsteps.",
+			"Ryan, can you hear me? It's John. I'm locked in the camera room... I can see every floor from here.",
+			"The stairwell door is sealed. Find this floor's keycard first, then get to the door.",
+			"Press the Tab key any time to see what my cameras see. And Ryan... don't run unless you have to. They hear footsteps.",
 		],
 	},
 	{
@@ -55,7 +55,7 @@ const LEVELS := [
 			"#################",
 		],
 		"intro": [
-			"Floor 2. Specimen containment. This is where they kept the bigger ones.",
+			"Floor two. Specimen containment. This is where they kept the bigger ones.",
 			"Same plan: keycard first, then the stairwell. Grab any samples you pass - they're proof of what happened here.",
 		],
 	},
@@ -83,7 +83,7 @@ const LEVELS := [
 		],
 		"intro": [
 			"Ground floor. The emergency phone is in the locked booth by the main gate - our only line to the outside.",
-			"Find the KEYCARD for the phone booth, then HOLD E on the phone to call for help. It takes a few seconds to connect, so make sure nothing's following you.",
+			"Find the keycard for the phone booth, then hold E on the phone to call for help. It takes a few seconds to connect... so make sure nothing's following you.",
 		],
 	},
 ]

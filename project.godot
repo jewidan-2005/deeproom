@@ -26,6 +26,7 @@ Settings="*res://scripts/autoload/settings.gd"
 GameState="*res://scripts/autoload/game_state.gd"
 Sfx="*res://scripts/autoload/sfx.gd"
 Music="*res://scripts/autoload/music.gd"
+Voice="*res://scripts/autoload/voice.gd"
 
 [display]
 

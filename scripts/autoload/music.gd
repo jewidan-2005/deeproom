@@ -17,6 +17,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS   # keeps playing while the game is paused
 	get_tree().auto_accept_quit = false       # window X goes through quit_game() too
 	_player = AudioStreamPlayer.new()
+	_player.bus = _ensure_bus("Music")       # own bus so voices can duck it
 	add_child(_player)
 	var stream = load(THEME_PATH)
 	if stream == null:
@@ -26,6 +27,29 @@ func _ready() -> void:
 		stream.loop = true
 	_player.stream = stream
 	_player.volume_db = linear_to_db(0.0001)
+
+
+## Creates an audio bus (sending to Master) if it doesn't exist yet.
+static func _ensure_bus(bus_name: String) -> String:
+	if AudioServer.get_bus_index(bus_name) == -1:
+		AudioServer.add_bus()
+		var i := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(i, bus_name)
+		AudioServer.set_bus_send(i, "Master")
+	return bus_name
+
+
+## Lowers the music while someone is speaking, then brings it back.
+var _duck_tween: Tween
+func duck(on: bool) -> void:
+	var bus := AudioServer.get_bus_index("Music")
+	if bus == -1:
+		return
+	if _duck_tween:
+		_duck_tween.kill()
+	_duck_tween = create_tween()
+	_duck_tween.tween_method(func(db: float): AudioServer.set_bus_volume_db(bus, db),
+		AudioServer.get_bus_volume_db(bus), -10.0 if on else 0.0, 0.35 if on else 0.9)
 
 
 ## Fade the theme to `level` (0..1 of its full volume) over `fade` seconds.
@@ -43,6 +67,7 @@ func set_level(level: float, fade: float = 1.0) -> void:
 ## Clean exit used by every Exit button and the window close button:
 ## stop the song, give the audio mixer a moment to release it, then quit.
 func quit_game() -> void:
+	Voice.stop_all()
 	if _tween:
 		_tween.kill()
 	if _player:

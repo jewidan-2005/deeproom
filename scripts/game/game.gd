@@ -103,8 +103,11 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	hud.fade_to(0.0, 0.8)
 	hud.banner(floor_name, "%s  -  Level %d of %d" % [data["wing"], GameState.level, GameState.TOTAL_LEVELS])
-	for line in data["intro"]:
-		hud.radio_say(line)
+	# John's floor briefing: clips floor3_01.., floor2_01.., floor1_01..
+	var floor_no := GameState.TOTAL_LEVELS + 1 - GameState.level
+	var intro: Array = data["intro"]
+	for i in intro.size():
+		hud.radio_say(intro[i], false, "JOHN", "floor%d_%02d" % [floor_no, i + 1])
 
 
 # --- Setup ------------------------------------------------------------------
@@ -323,7 +326,7 @@ func _update_door(delta: float) -> void:
 			Sfx.play("denied", 1.0, -4.0)
 			hud.toast("ACCESS DENIED - KEYCARD REQUIRED", UI.DANGER)
 			if _cool("locked", 8.0):
-				hud.radio_say("That door won't open without the keycard. Check the cameras - TAB - if you're lost.")
+				hud.radio_say("That door won't open without the keycard. Check the cameras if you're lost.", false, "JOHN", "door_locked")
 		return
 
 	if not is_final:
@@ -364,8 +367,10 @@ func _on_pickup(p: Node) -> void:
 			_door_lamp.albedo_color = Color(0.2, 1, 0.4)
 			_door_lamp.emission = Color(0.2, 1, 0.4)
 			_door_light.light_color = Color(0.2, 1, 0.4)
-			hud.radio_say("You've got the card, Ryan! The %s is %s, about %d meters. The light just turned green." % [
-				"emergency phone" if is_final else "stairwell door", _rel_dir(door_pos), int(_dist(door_pos))], true)
+			if is_final:
+				hud.radio_say("You've got the card, Ryan! The booth is open - now get to the emergency phone.", true, "JOHN", "card_phone")
+			else:
+				hud.radio_say("You've got the card, Ryan! The light just turned green - now get to the stairwell door.", true, "JOHN", "card_door")
 		"medkit":
 			if GameState.gain_life():
 				Sfx.play("medkit")
@@ -389,7 +394,7 @@ func _floor_cleared() -> void:
 	var bonus := int(maxf(0.0, 240.0 - floor_time)) * 2
 	GameState.add_score(500 + bonus)
 	hud.banner("FLOOR CLEARED", "+%d floor bonus     +%d speed bonus" % [_pts(500), _pts(bonus)], UI.ACCENT, 1.6)
-	hud.radio_say("Good, you're through. Heading down...", true)
+	hud.radio_say("Good, you're through. Heading down...", true, "JOHN", "floor_clear")
 	await get_tree().create_timer(2.2).timeout
 	await hud.fade_to(1.0, 0.6)
 	GameState.level += 1
@@ -404,8 +409,9 @@ func _win() -> void:
 	GameState.add_score(1000 + GameState.lives * 250)
 	Sfx.play("win")
 	hud.banner("HELP IS COMING", "+%d escape bonus   +%d for lives left" % [_pts(1000), _pts(GameState.lives * 250)], UI.ACCENT, 1.6)
-	hud.radio_say("They picked up? Ryan... you did it. Stay on the line.", true, "JOHN")
-	await get_tree().create_timer(2.6).timeout
+	var said: float = hud.radio_say("They picked up? Ryan... you did it. Stay on the line.", true, "JOHN", "phone_answered")
+	await get_tree().create_timer(maxf(2.6, said - 0.6)).timeout   # let John finish
+	Voice.stop_radio()
 	# ENDING cutscene: the call, the rescue, the quarantine.
 	get_tree().paused = true
 	hud.set_gameplay_visible(false)
@@ -426,12 +432,13 @@ func _game_over() -> void:
 	_exit_cctv_view()
 	Sfx.play("lose")
 	hud.banner("SIGNAL LOST", "", UI.DANGER, 1.5)
-	hud.radio_say("Ryan? ...Ryan! Answer me! ...", true)
-	await get_tree().create_timer(2.4).timeout
+	var said: float = hud.radio_say("Ryan? ...Ryan! Answer me! ...", true, "JOHN", "game_over")
+	await get_tree().create_timer(maxf(2.4, said - 0.6)).timeout
 	_finish(false)
 
 
 func _finish(won: bool) -> void:
+	Voice.stop_radio()
 	hud.set_gameplay_visible(false)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = true
@@ -457,7 +464,7 @@ func _on_caught(_m: Node) -> void:
 	player.controls_enabled = false
 	_exit_cctv_view()
 	hud.toast("CAUGHT!   -1 LIFE   (%d left)" % left, UI.DANGER)
-	hud.radio_say("RYAN! ...Okay, you're still breathing. Get back up - try another route.", true)
+	hud.radio_say("Ryan! ...Okay, you're still breathing. Get back up - try another route.", true, "JOHN", "caught")
 	await get_tree().create_timer(0.9).timeout
 	await hud.fade_to(1.0, 0.35)
 	player.respawn(spawn_pos, spawn_yaw)
@@ -506,7 +513,7 @@ func toggle_cctv() -> void:
 		Sfx.play("radio", 1.3, -6.0)
 		if not _cctv_explained:
 			_cctv_explained = true
-			hud.radio_say("This is what I see. Red dots are creatures - if one pulses, it's hunting. Press TAB to go back.")
+			hud.radio_say("This is what I see. Red dots are creatures - if one pulses, it's hunting. Press Tab to go back.", false, "JOHN", "cams_explain")
 	elif mode == Mode.CCTV:
 		_exit_cctv_view()
 		mode = Mode.PLAYING
@@ -561,21 +568,25 @@ func _operator_director() -> void:
 			hunted = true
 
 	if hunted and _cool("hunted", 12.0):
-		var lines := ["It's seen you - RUN! Break its line of sight!", "Ryan, behind you! Move, move!", "It's on you! Get around a corner!"]
-		hud.radio_say(lines[_rng.randi() % lines.size()], true)
+		var lines := ["It's seen you - run! Break its line of sight!", "Ryan, behind you! Move, move!", "It's on you! Get around a corner!"]
+		var pick := _rng.randi() % lines.size()
+		hud.radio_say(lines[pick], true, "JOHN", "hunted_%d" % (pick + 1))
 		return
 	if not Settings.operator_hints:
 		return
 	if nearest != null and nearest_d < 11.0 and not hunted and _cool("near", 14.0):
-		hud.radio_say("Careful... something's moving %s, about %d meters. Stay quiet." % [_rel_dir(nearest.global_position), int(nearest_d)])
+		var k := _dir_key(nearest.global_position)
+		hud.radio_say("Careful... something's moving %s. Stay quiet." % DIR_PHRASE[k], false, "JOHN", "near_" + k)
 	elif player.sprinting and nearest_d < 16.0 and _cool("sprint", 20.0):
-		hud.radio_say("Don't run! They can hear your footsteps.")
+		hud.radio_say("Don't run! They can hear your footsteps.", false, "JOHN", "sprint_warning")
 	elif player.battery < 0.2 and player.flashlight_on and _cool("battery", 30.0):
-		hud.radio_say("Your flashlight is dying. Switch it off with F for a bit - it recharges.")
+		hud.radio_say("Your flashlight is dying. Switch it off for a bit - it recharges.", false, "JOHN", "battery_low")
 	elif not has_keycard and floor_time > 40.0 and _cool("keyhint", 35.0):
-		hud.radio_say("The keycard is %s of you, about %d meters." % [_rel_dir(keycard_pos), int(_dist(keycard_pos))])
+		var kk := _dir_key(keycard_pos)
+		hud.radio_say("The keycard is %s." % DIR_PHRASE[kk], false, "JOHN", "keycard_" + kk)
 	elif has_keycard and floor_time - _keycard_time > 30.0 and _cool("doorhint", 35.0):
-		hud.radio_say("The exit is %s of you, about %d meters." % [_rel_dir(door_pos), int(_dist(door_pos))])
+		var ek := _dir_key(door_pos)
+		hud.radio_say("The exit is %s." % DIR_PHRASE[ek], false, "JOHN", "exit_" + ek)
 
 
 ## Points actually awarded after the difficulty multiplier (for honest feedback).
@@ -587,19 +598,24 @@ func _dist(p: Vector3) -> float:
 	return Vector2(p.x - player.global_position.x, p.z - player.global_position.z).length()
 
 
-func _rel_dir(target: Vector3) -> String:
+## Direction of `target` relative to where Ryan is facing, as one of the four
+## recorded voice variants: ahead / behind / left / right.
+const DIR_PHRASE := {"ahead": "ahead of you", "behind": "behind you", "left": "to your left", "right": "to your right"}
+
+
+func _dir_key(target: Vector3) -> String:
 	var to: Vector3 = target - player.global_position
 	to.y = 0.0
 	var fwd: Vector3 = -player.global_transform.basis.z
 	fwd.y = 0.0
 	if to.length() < 0.1 or fwd.length() < 0.1:
-		return "right next to you"
+		return "ahead"
 	var ang := rad_to_deg(fwd.normalized().signed_angle_to(to.normalized(), Vector3.UP))
 	if absf(ang) < 45.0:
 		return "ahead"
 	if absf(ang) > 135.0:
-		return "behind you"
-	return "to your left" if ang > 0.0 else "to your right"
+		return "behind"
+	return "left" if ang > 0.0 else "right"
 
 
 func _cool(key: String, seconds: float) -> bool:
@@ -611,6 +627,7 @@ func _cool(key: String, seconds: float) -> bool:
 
 
 func _exit_tree() -> void:
+	Voice.stop_all()   # never leave a radio line hanging (and the music ducked)
 	# Stop the looping ambience cleanly so nothing is left playing on quit.
 	if _hum:
 		_hum.stop()

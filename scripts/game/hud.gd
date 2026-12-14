@@ -442,30 +442,38 @@ func set_gameplay_visible(on: bool) -> void:
 
 
 # --- Radio ------------------------------------------------------------------
-func radio_say(text: String, urgent: bool = false, speaker: String = "JOHN") -> void:
+## Shows a radio subtitle and plays its voice clip (`vo` = file name in
+## audio/vo without ".mp3"). Urgent lines interrupt; others queue up.
+## Returns how long the line stays up when it plays now (0 if it was queued).
+func radio_say(text: String, urgent: bool = false, speaker: String = "JOHN", vo: String = "") -> float:
 	if urgent:
 		_radio_queue.clear()
-		_show_radio(text, speaker)
-		return
+		return _show_radio(text, speaker, vo)
 	if _radio_left > 0.0:
 		for item in _radio_queue:
 			if item[0] == text:
-				return
+				return 0.0
 		if _radio_queue.size() < 4:
-			_radio_queue.append([text, speaker])
-	else:
-		_show_radio(text, speaker)
+			_radio_queue.append([text, speaker, vo])
+		return 0.0
+	return _show_radio(text, speaker, vo)
 
 
-func _show_radio(text: String, speaker: String) -> void:
-	Sfx.play("radio", randf_range(0.9, 1.1), -8.0)
+func _show_radio(text: String, speaker: String, vo: String) -> float:
+	Sfx.play("radio", randf_range(0.9, 1.1), -8.0)   # squelch before John talks
+	var voice_len := Voice.radio(vo)
 	_radio_speaker.text = speaker + ("  ·  CAMERA ROOM  (RADIO)" if speaker == "JOHN" else "")
 	_radio_text.text = text
 	_radio_text.visible_ratio = 0.0
+	var type_time := minf(1.6, text.length() * 0.02)
 	_radio_left = 2.6 + text.length() * 0.045
+	if voice_len > 0.0:
+		_radio_left = voice_len + 0.9          # subtitle stays exactly as long as the voice
+		type_time = minf(voice_len * 0.8, 3.0)
 	var tw := create_tween()
 	tw.tween_property(_radio_panel, "modulate:a", 1.0, 0.15)
-	tw.parallel().tween_property(_radio_text, "visible_ratio", 1.0, minf(1.6, text.length() * 0.02))
+	tw.parallel().tween_property(_radio_text, "visible_ratio", 1.0, type_time)
+	return _radio_left
 
 
 func _next_radio() -> void:
@@ -474,4 +482,4 @@ func _next_radio() -> void:
 		tw.tween_property(_radio_panel, "modulate:a", 0.0, 0.4)
 	else:
 		var item: Array = _radio_queue.pop_front()
-		_show_radio(item[0], item[1])
+		_show_radio(item[0], item[1], item[2])

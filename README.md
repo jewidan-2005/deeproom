@@ -118,8 +118,10 @@ are no licensing issues. The UI uses Godot's built-in default font.
 DeepRoom.exe            Standalone Windows x64 executable (Git LFS)
 export_presets.cfg      Godot export preset for rebuilding DeepRoom.exe
 models/
+  humans/               4 rigged, animated people for the cutscenes (.glb, CC0)
   creatures/            4 rigged, animated creatures (.glb, CC0) - see Credits
 audio/
+  vo/                   49 voice-over clips (ElevenLabs), one per subtitle line
   theme.mp3             Theme song (menu 80 %, story 80 %, in-game 15 %)
 scenes/
   main_menu.tscn        Main menu (root node + script)
@@ -130,7 +132,8 @@ scripts/
     settings.gd         Saved preferences + input map + best score
     game_state.gd       Score, lives, level, timer (survives floor changes)
     sfx.gd              All sound effects, synthesised at start-up
-    music.gd            Theme song player: volume per screen, clean quit
+    music.gd            Theme song player: volume per screen, ducks under voices, clean quit
+    voice.gd            Voice-over player: cutscene lines + John's radio (walkie-talkie filter)
   ui/
     ui_theme.gd         ONE shared theme + button/label factory (consistency)
     overlay.gd          Base class for every modal window
@@ -139,6 +142,7 @@ scripts/
     instructions_panel.gd
     difficulty_panel.gd Normal / Hard / Survival picker shown after Start Game
     menu_backdrop.gd    Live 3D corridor behind the main menu (creature crosses every 20-30 s)
+    cutscene_stage.gd   3D "security-camera footage" for the cutscenes: 4 sets, 17 scripted shots
     story_player.gd     Cutscene player (white bottom-centre subtitles, SPACE next, ESC skip)
     hearts.gd           Lives widget
   game/
@@ -155,6 +159,8 @@ scripts/
 shaders/
   menu_bg.gdshader      CRT monitor background
   cctv.gdshader         Security-camera post effect
+  cctv_feed.gdshader    Recorded-footage look for cutscenes (tint, grain, tearing, static)
+  monitor_screen.gdshader  Camera-room monitors showing live feeds / SIGNAL LOST
   crt_overlay.gdshader  Menu overlay: dark band behind the buttons, vignette, scanlines
 ```
 
@@ -219,6 +225,14 @@ floor: 2 on Floor 3, 2 on Floor 2 and 3 on Floor 1.
 | Spider Bug | [Alien Bug Animated](https://opengameart.org/content/alien-bug-animated) |
 | Undead Squirrel | [Undead Squirrel (animated)](https://opengameart.org/content/undead-squirrel-animated) |
 | Overgrowth | [Forest Monster](https://opengameart.org/content/forest-monster) (texture derived from work by Rick Hoppmann). Also appears in the main-menu backdrop. |
+
+**People in the cutscenes** (CC0 / public domain, by Quaternius, from the *Ultimate Modular Men*
+pack, downloaded via [Poly Pizza](https://poly.pizza)): Business Man (John), Casual Character (Ryan),
+SWAT (rescue team), Astronaut (sealed-suit decontamination specialist).
+
+**Voices:** generated with [ElevenLabs](https://elevenlabs.io) (free plan). Narrator: Brian; John:
+Roger or George; Ryan: Liam; Dispatch: Sarah. The full recording script is in
+`docs/voiceover_script.md`.
 
 **Theme song:** "Saw Theme Song - Hello Zepp", uploaded by ROMEwolfboy357. "Hello Zepp" is
 Charlie Clouser's theme from the film *Saw*. It is third-party, copyrighted music, credited here

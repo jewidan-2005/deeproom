@@ -56,6 +56,8 @@ func _build() -> void:
 	_streams["lose"] = _make(_concat([_tone(392.0, 0.25, 0.35, "square"), _tone(330.0, 0.25, 0.35, "square"), _tone(262.0, 0.25, 0.35, "square"), _tone(196.0, 0.7, 0.35, "square")]))
 	_streams["transmit"] = _make(_concat([_tone(1200.0, 0.05, 0.2, "sine"), _silence(0.05), _tone(1200.0, 0.05, 0.2, "sine")]))
 	_streams["ring"] = _make(_concat([_mix(_tone(440.0, 0.4, 0.22, "sine"), _tone(480.0, 0.4, 0.22, "sine")), _silence(0.2), _mix(_tone(440.0, 0.4, 0.22, "sine"), _tone(480.0, 0.4, 0.22, "sine"))]))
+	_streams["crack"] = _make(_mix(_noise(0.14, 0.7, 0.95), _sweep(2600.0, 700.0, 0.06, 0.35)))
+	_streams["glass"] = _make(_mix(_noise(0.6, 0.55, 0.97), _pings(1.3, 26)))
 	var hum := _make(_hum(2.0))
 	hum.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	hum.loop_begin = 0
@@ -145,6 +147,23 @@ func _hum(dur: float) -> PackedFloat32Array:
 		var t := float(i) / RATE
 		s[i] = sin(TAU * 55.0 * t) * 0.16 + sin(TAU * 110.0 * t) * 0.06 + sin(TAU * 165.0 * t) * 0.02
 	return s
+
+
+## Many short high "tinkle" pings at random times: falling glass shards.
+func _pings(dur: float, count: int) -> PackedFloat32Array:
+	var n := int(dur * RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for c in count:
+		var start := int(pow(_rng.randf(), 1.8) * (n - RATE * 0.25))
+		var f := _rng.randf_range(2400.0, 6800.0)
+		var len_s := int(_rng.randf_range(0.05, 0.22) * RATE)
+		var vol := _rng.randf_range(0.05, 0.16)
+		for i in len_s:
+			if start + i >= n:
+				break
+			out[start + i] += sin(TAU * f * float(i) / RATE) * vol * exp(-8.0 * float(i) / len_s)
+	return out
 
 
 func _silence(dur: float) -> PackedFloat32Array:
