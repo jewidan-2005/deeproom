@@ -215,6 +215,8 @@ static func _build_door(parent: Node3D, grid: Array, x: int, z: int, center: Vec
 	_box(door_root, Vector3(0.18, 3.0, 0.3), Vector3(-door_w / 2.0 - 0.09, 1.5, 0.05), mat("frame"), false)
 	_box(door_root, Vector3(0.18, 3.0, 0.3), Vector3(door_w / 2.0 + 0.09, 1.5, 0.05), mat("frame"), false)
 	_box(door_root, Vector3(door_w + 0.36, 0.18, 0.3), Vector3(0, 3.0, 0.05), mat("frame"), false)
+	if final_level:
+		_emergency_phone(door_root)
 
 	# Status lamp: red = locked, green = keycard acquired (feedback).
 	var lamp_mat := StandardMaterial3D.new()
@@ -231,7 +233,7 @@ static func _build_door(parent: Node3D, grid: Array, x: int, z: int, center: Vec
 	door_root.add_child(light)
 
 	var sign := Label3D.new()
-	sign.text = "MAIN GATE - RADIO RELAY" if final_level else "STAIRWELL - GO DOWN"
+	sign.text = "MAIN GATE  -  EMERGENCY PHONE" if final_level else "STAIRWELL - GO DOWN"
 	sign.font_size = 64
 	sign.pixel_size = 0.006
 	sign.modulate = Color(1, 0.85, 0.3)
@@ -241,7 +243,7 @@ static func _build_door(parent: Node3D, grid: Array, x: int, z: int, center: Vec
 
 	# Marker for the security-camera view.
 	var marker := Label3D.new()
-	marker.text = "EXIT"
+	marker.text = "PHONE" if final_level else "EXIT"
 	marker.font_size = 96
 	marker.pixel_size = 0.03
 	marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -257,6 +259,34 @@ static func _build_door(parent: Node3D, grid: Array, x: int, z: int, center: Vec
 		"door_lamp": lamp_mat,
 		"door_light": light,
 	}
+
+
+## Wall-mounted emergency telephone on the sealed main gate (final floor).
+static func _emergency_phone(door_root: Node3D) -> void:
+	var red := StandardMaterial3D.new()
+	red.albedo_color = Color(0.75, 0.08, 0.06)
+	red.roughness = 0.4
+	var black := StandardMaterial3D.new()
+	black.albedo_color = Color(0.05, 0.05, 0.05)
+	black.roughness = 0.3
+	var keys := StandardMaterial3D.new()
+	keys.albedo_color = Color(0.8, 0.8, 0.75)
+	keys.emission_enabled = true
+	keys.emission = Color(0.9, 0.95, 0.8)
+	keys.emission_energy_multiplier = 0.6
+	_box(door_root, Vector3(0.6, 0.85, 0.22), Vector3(0, 1.35, 0.25), red, false)          # housing
+	_box(door_root, Vector3(0.12, 0.55, 0.12), Vector3(-0.16, 1.4, 0.42), black, false)    # handset
+	_box(door_root, Vector3(0.16, 0.08, 0.14), Vector3(-0.16, 1.7, 0.44), black, false)
+	_box(door_root, Vector3(0.16, 0.08, 0.14), Vector3(-0.16, 1.1, 0.44), black, false)
+	_box(door_root, Vector3(0.2, 0.26, 0.04), Vector3(0.14, 1.3, 0.37), keys, false)       # keypad
+	var label := Label3D.new()
+	label.text = "EMERGENCY\nPHONE"
+	label.font_size = 40
+	label.pixel_size = 0.005
+	label.modulate = Color(1, 1, 1)
+	label.outline_size = 10
+	label.position = Vector3(0, 1.95, 0.37)
+	door_root.add_child(label)
 
 
 static func _decorate(parent: Node3D, grid: Array, x: int, z: int, center: Vector3, cell: float, wall_h: float, rng: RandomNumberGenerator) -> void:

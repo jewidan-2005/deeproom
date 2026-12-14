@@ -1,8 +1,10 @@
 extends Node3D
 ## Game controller for one floor. Builds the level from GameState.level, wires
 ## the player, creatures, pickups and UI, and runs the rules:
-##   keycard -> exit door -> next floor ... final floor: hold E to radio for help.
-## It also plays the role of Nour, the operator, who talks over the radio.
+##   keycard -> exit door -> next floor ... final floor: hold E at the emergency
+##   phone to call for help, which plays the ending cutscene.
+## It also plays the role of John, the operator in the camera room, who guides
+## Ryan (the player) over the radio.
 
 const UI = preload("res://scripts/ui/ui_theme.gd")
 const LevelData = preload("res://scripts/game/level_data.gd")
@@ -15,11 +17,13 @@ const PauseMenu = preload("res://scripts/game/pause_menu.gd")
 const EndScreen = preload("res://scripts/game/end_screen.gd")
 const ConfirmBox = preload("res://scripts/ui/confirm_box.gd")
 const SettingsPanel = preload("res://scripts/ui/settings_panel.gd")
+const StoryPlayer = preload("res://scripts/ui/story_player.gd")
+const Story = preload("res://scripts/game/story.gd")
 
 const MAIN_MENU := "res://scenes/main_menu.tscn"
 const CELL := 4.0
 const WALL_H := 3.5
-const TRANSMIT_TIME := 3.5
+const CALL_TIME := 3.5          # seconds to hold E at the emergency phone
 const DOOR_RANGE := 3.0
 
 enum Mode { PLAYING, CCTV, TRANSITION, OVER }
@@ -43,7 +47,7 @@ var door_pos := Vector3.ZERO
 var keycard_pos := Vector3.ZERO
 var has_keycard := false
 var floor_time := 0.0
-var transmit := 0.0
+var calling := 0.0
 
 var _door_lamp: StandardMaterial3D
 var _door_light: OmniLight3D
@@ -54,7 +58,8 @@ var _director_t := 0.0
 var _heart_t := 0.0
 var _keycard_time := 0.0
 var _cctv_explained := false
-var _transmit_beep := 0.0
+var _ring_t := 0.0
+var _menus: CanvasLayer
 var _rng := RandomNumberGenerator.new()
 
 
@@ -70,6 +75,12 @@ func _ready() -> void:
 
 	_setup_environment()
 	var built: Dictionary = Builder.build(self, grid, GameState.level, CELL, WALL_H)
+	# Difficulty: dim the ceiling lamps (the flicker script keeps its own base).
+	var lamp_mult := float(GameState.diff()["lamps"])
+	for n in get_node("Level").get_children():
+		if n is OmniLight3D and n.get_script() != null:
+			n._base *= lamp_mult
+			n.light_energy = n._base
 	door_pos = built["door_pos"]
 	_door_lamp = built["door_lamp"]
 	_door_light = built["door_light"]
@@ -84,9 +95,10 @@ func _ready() -> void:
 
 	_hum = AudioStreamPlayer.new()
 	_hum.stream = Sfx.get_stream("hum")
-	_hum.volume_db = -16.0
+	_hum.volume_db = -22.0
 	add_child(_hum)
 	_hum.play()
+	Music.set_level(Music.GAME_LEVEL, 1.5)   # theme song at 15 % while playing
 
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	hud.fade_to(0.0, 0.8)
@@ -102,11 +114,11 @@ func _setup_environment() -> void:
 	env.background_color = Color(0.01, 0.015, 0.012)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.3, 0.4, 0.35)
-	env.ambient_light_energy = 0.32
+	env.ambient_light_energy = float(GameState.diff()["ambient"])
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.02, 0.04, 0.03)
-	env.fog_density = 0.035
+	env.fog_density = float(GameState.diff()["fog"])
 	env.glow_enabled = true
 	env.glow_intensity = 0.6
 	var we := WorldEnvironment.new()
@@ -116,6 +128,10 @@ func _setup_environment() -> void:
 
 func _spawn_entities() -> void:
 	var variant := 0
+	# Every time a floor loads, its creatures are drawn at random from the whole
+	# pool WITHOUT repeats, so no two creatures on a floor are the same kind.
+	var kinds: Array = Monster.KINDS.keys()
+	kinds.shuffle()
 	for z in grid_h:
 		var row: String = grid[z]
 		for x in grid_w:
@@ -136,7 +152,7 @@ func _spawn_entities() -> void:
 				"M":
 					var m = Monster.new()
 					m.position = pos
-					m.setup(self, player, GameState.level, variant)
+					m.setup(self, player, GameState.level, kinds[variant % kinds.size()])
 					add_child(m)
 					m.caught_player.connect(_on_caught)
 					monsters.append(m)
@@ -178,13 +194,14 @@ func _setup_ui() -> void:
 	hud.set_score(GameState.score, true)
 	hud.set_lives(GameState.lives, GameState.MAX_LIVES)
 	hud.set_keycard(false)
-	hud.set_objective("Find the %s KEYCARD" % ("gate" if is_final else "floor"))
+	hud.set_objective("Find the %s KEYCARD" % ("phone-room" if is_final else "floor"))
 	hud.set_time(GameState.elapsed)
 	hud.pause_pressed.connect(func(): pause_menu.open_menu())
 	GameState.score_changed.connect(hud.set_score)
 	GameState.lives_changed.connect(func(v: int): hud.set_lives(v, GameState.MAX_LIVES))
 
 	var menus := CanvasLayer.new()
+	_menus = menus
 	menus.layer = 20
 	menus.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(menus)
@@ -297,7 +314,7 @@ func _update_door(delta: float) -> void:
 	var to_door := Vector2(door_pos.x - player.global_position.x, door_pos.z - player.global_position.z).length()
 	if to_door > DOOR_RANGE:
 		hud.hide_prompt()
-		transmit = maxf(0.0, transmit - delta * 2.0)
+		calling = maxf(0.0, calling - delta * 2.0)
 		return
 
 	if not has_keycard:
@@ -315,22 +332,23 @@ func _update_door(delta: float) -> void:
 			_floor_cleared()
 		return
 
-	# Final gate: hold E to transmit. Progress bar = continuous feedback;
-	# letting go slowly drains it instead of resetting (forgiving).
+	# Final floor: hold E at the emergency phone. Progress bar + ringing tone =
+	# continuous feedback; letting go slowly drains it instead of resetting.
 	if Input.is_action_pressed("interact"):
-		transmit += delta
-		_transmit_beep -= delta
-		if _transmit_beep <= 0.0:
-			_transmit_beep = 0.5
-			Sfx.play("transmit", 1.0 + transmit * 0.1, -8.0)
-		if transmit >= TRANSMIT_TIME:
+		calling += delta
+		_ring_t -= delta
+		if _ring_t <= 0.0:
+			_ring_t = 1.2
+			Sfx.play("ring", 1.0, -6.0)
+		if calling >= CALL_TIME:
 			_win()
 			return
-		hud.show_prompt("TRANSMITTING DISTRESS SIGNAL...  %d%%" % int(transmit / TRANSMIT_TIME * 100.0), UI.ACCENT)
+		hud.show_prompt("CALLING EMERGENCY SERVICES...  %d%%" % int(calling / CALL_TIME * 100.0), UI.ACCENT)
 	else:
-		transmit = maxf(0.0, transmit - delta * 0.7)
-		hud.show_prompt("HOLD [E]  TO RADIO FOR HELP", UI.ACCENT)
-	hud.set_transmit(transmit / TRANSMIT_TIME)
+		_ring_t = 0.0
+		calling = maxf(0.0, calling - delta * 0.7)
+		hud.show_prompt("HOLD [E]  TO CALL FOR HELP", UI.ACCENT)
+	hud.set_transmit(calling / CALL_TIME)
 
 
 func _on_pickup(p: Node) -> void:
@@ -340,14 +358,14 @@ func _on_pickup(p: Node) -> void:
 			_keycard_time = floor_time
 			GameState.add_score(250)
 			Sfx.play("keycard")
-			hud.toast("+250  KEYCARD ACQUIRED", UI.INFO)
+			hud.toast("+%d  KEYCARD ACQUIRED" % _pts(250), UI.INFO)
 			hud.set_keycard(true)
-			hud.set_objective("Reach the %s" % ("MAIN GATE" if is_final else "STAIRWELL door"))
+			hud.set_objective("Reach the %s" % ("EMERGENCY PHONE" if is_final else "STAIRWELL door"))
 			_door_lamp.albedo_color = Color(0.2, 1, 0.4)
 			_door_lamp.emission = Color(0.2, 1, 0.4)
 			_door_light.light_color = Color(0.2, 1, 0.4)
-			hud.radio_say("You've got the card! The %s is %s, about %d meters. The light just turned green." % [
-				"gate" if is_final else "stairwell door", _rel_dir(door_pos), int(_dist(door_pos))], true)
+			hud.radio_say("You've got the card, Ryan! The %s is %s, about %d meters. The light just turned green." % [
+				"emergency phone" if is_final else "stairwell door", _rel_dir(door_pos), int(_dist(door_pos))], true)
 		"medkit":
 			if GameState.gain_life():
 				Sfx.play("medkit")
@@ -355,12 +373,12 @@ func _on_pickup(p: Node) -> void:
 			else:
 				GameState.add_score(50)
 				Sfx.play("pickup")
-				hud.toast("+50  MED-KIT (lives full)", UI.ACCENT)
+				hud.toast("+%d  MED-KIT (lives full)" % _pts(50), UI.ACCENT)
 		_:
 			GameState.samples += 1
 			GameState.add_score(100)
 			Sfx.play("pickup", _rng.randf_range(0.95, 1.1))
-			hud.toast("+100  SAMPLE", UI.ACCENT)
+			hud.toast("+%d  SAMPLE" % _pts(100), UI.ACCENT)
 
 
 func _floor_cleared() -> void:
@@ -370,7 +388,7 @@ func _floor_cleared() -> void:
 	Sfx.play("door")
 	var bonus := int(maxf(0.0, 240.0 - floor_time)) * 2
 	GameState.add_score(500 + bonus)
-	hud.banner("FLOOR CLEARED", "+500 floor bonus     +%d speed bonus" % bonus, UI.ACCENT, 1.6)
+	hud.banner("FLOOR CLEARED", "+%d floor bonus     +%d speed bonus" % [_pts(500), _pts(bonus)], UI.ACCENT, 1.6)
 	hud.radio_say("Good, you're through. Heading down...", true)
 	await get_tree().create_timer(2.2).timeout
 	await hud.fade_to(1.0, 0.6)
@@ -385,9 +403,20 @@ func _win() -> void:
 	_exit_cctv_view()
 	GameState.add_score(1000 + GameState.lives * 250)
 	Sfx.play("win")
-	hud.banner("SIGNAL SENT", "+1000 escape bonus   +%d for lives left" % (GameState.lives * 250), UI.ACCENT, 1.8)
-	hud.radio_say("They answered! A rescue team is on the way, Sam. We made it.", true)
-	await get_tree().create_timer(3.0).timeout
+	hud.banner("HELP IS COMING", "+%d escape bonus   +%d for lives left" % [_pts(1000), _pts(GameState.lives * 250)], UI.ACCENT, 1.6)
+	hud.radio_say("They picked up? Ryan... you did it. Stay on the line.", true, "JOHN")
+	await get_tree().create_timer(2.6).timeout
+	# ENDING cutscene: the call, the rescue, the quarantine.
+	get_tree().paused = true
+	hud.set_gameplay_visible(false)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Music.set_level(Music.STORY_LEVEL, 1.5)
+	var ending := StoryPlayer.new()
+	_menus.add_child(ending)
+	_menus.move_child(ending, 0)   # under the end screen / confirm dialog
+	ending.play(Story.ENDING)
+	await ending.finished
+	ending.queue_free()
 	_finish(true)
 
 
@@ -397,7 +426,7 @@ func _game_over() -> void:
 	_exit_cctv_view()
 	Sfx.play("lose")
 	hud.banner("SIGNAL LOST", "", UI.DANGER, 1.5)
-	hud.radio_say("Sam? ...Sam! Answer me! ...", true)
+	hud.radio_say("Ryan? ...Ryan! Answer me! ...", true)
 	await get_tree().create_timer(2.4).timeout
 	_finish(false)
 
@@ -428,7 +457,7 @@ func _on_caught(_m: Node) -> void:
 	player.controls_enabled = false
 	_exit_cctv_view()
 	hud.toast("CAUGHT!   -1 LIFE   (%d left)" % left, UI.DANGER)
-	hud.radio_say("SAM! ...Okay, you're still breathing. Get back up - try another route.", true)
+	hud.radio_say("RYAN! ...Okay, you're still breathing. Get back up - try another route.", true)
 	await get_tree().create_timer(0.9).timeout
 	await hud.fade_to(1.0, 0.35)
 	player.respawn(spawn_pos, spawn_yaw)
@@ -466,7 +495,7 @@ func _update_threat(delta: float) -> void:
 			Sfx.play("heartbeat", 1.0, -2.0 if hunted else -9.0)
 
 
-# --- Security cameras (Nour's view) ----------------------------------------
+# --- Security cameras (John's view) ----------------------------------------
 func toggle_cctv() -> void:
 	if mode == Mode.PLAYING:
 		mode = Mode.CCTV
@@ -518,7 +547,7 @@ func go_to_main_menu() -> void:
 	get_tree().change_scene_to_file(MAIN_MENU)
 
 
-# --- Nour, the operator: context-aware radio hints --------------------------
+# --- John, the operator: context-aware radio hints --------------------------
 func _operator_director() -> void:
 	var nearest = null
 	var nearest_d := INF
@@ -532,7 +561,7 @@ func _operator_director() -> void:
 			hunted = true
 
 	if hunted and _cool("hunted", 12.0):
-		var lines := ["It's seen you - RUN! Break its line of sight!", "Sam, behind you! Move, move!", "It's on you! Get around a corner!"]
+		var lines := ["It's seen you - RUN! Break its line of sight!", "Ryan, behind you! Move, move!", "It's on you! Get around a corner!"]
 		hud.radio_say(lines[_rng.randi() % lines.size()], true)
 		return
 	if not Settings.operator_hints:
@@ -547,6 +576,11 @@ func _operator_director() -> void:
 		hud.radio_say("The keycard is %s of you, about %d meters." % [_rel_dir(keycard_pos), int(_dist(keycard_pos))])
 	elif has_keycard and floor_time - _keycard_time > 30.0 and _cool("doorhint", 35.0):
 		hud.radio_say("The exit is %s of you, about %d meters." % [_rel_dir(door_pos), int(_dist(door_pos))])
+
+
+## Points actually awarded after the difficulty multiplier (for honest feedback).
+func _pts(base: int) -> int:
+	return int(round(base * float(GameState.diff()["score_mult"])))
 
 
 func _dist(p: Vector3) -> float:

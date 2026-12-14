@@ -40,7 +40,7 @@ func _init() -> void:
 	exit.pressed.connect(func():
 		confirm.ask("EXIT GAME?",
 			"Close DeepRoom now? Your current run will be lost.",
-			"EXIT", func(): get_tree().quit())
+			"EXIT", func(): Music.quit_game())
 	)
 
 
@@ -56,8 +56,8 @@ func open_menu() -> void:
 	if visible or not game.can_pause():
 		return
 	get_tree().paused = true
-	_status.text = "%s  ·  Level %d/%d\nScore %d   ·   Lives %d   ·   Time %s" % [
-		game.floor_name, GameState.level, GameState.TOTAL_LEVELS,
+	_status.text = "%s  ·  Level %d/%d  ·  %s\nScore %d   ·   Lives %d   ·   Time %s" % [
+		game.floor_name, GameState.level, GameState.TOTAL_LEVELS, GameState.diff()["name"],
 		GameState.score, GameState.lives, GameState.format_time(GameState.elapsed)]
 	Sfx.play("pause", 1.0, -6.0)
 	game.on_pause_changed(true)

@@ -1,8 +1,8 @@
 extends CharacterBody3D
-## A failed experiment. Patrols the floor on the level grid, chases Sam on
+## A failed experiment. Patrols the floor on the level grid, chases Ryan on
 ## sight, investigates noises, and loses interest when it loses sight.
 ##
-## States:  PATROL -> (sees Sam) -> CHASE -> (loses Sam 3.5 s) -> SEARCH -> PATROL
+## States:  PATROL -> (sees Ryan) -> CHASE -> (loses Ryan 3.5 s) -> SEARCH -> PATROL
 ##          any -> (hears sprinting) -> SEARCH       after a catch -> STUNNED
 
 signal caught_player(monster: Node)
@@ -11,6 +11,29 @@ enum State { PATROL, CHASE, SEARCH, STUNNED }
 
 const CCTV_LAYER := 4
 const CATCH_DISTANCE := 1.0
+
+## Creature catalogue: each kind has its own model, size, animations and
+## behaviour, so no two creatures on a floor look or act the same.
+## Models: CC0 (public domain) from OpenGameArt.org - see README credits.
+##   scale      model scale (models were authored at different sizes)
+##   speed      multiplier on the floor's base patrol/chase speeds
+##   sight      multiplier on the floor's base sight range
+##   eye        where the red "eye glow" light sits (model space, metres)
+##   anim_rate  playback speed of the walk/run cycle per m/s of movement
+const KINDS := {
+	"rat": {"name": "Giant Lab Rat", "model": "res://models/creatures/rat.glb", "scale": 0.9,
+		"walk": "Walk", "run": "Run", "idle": "Idle_001", "attack": "Attack_000",
+		"speed": 1.0, "sight": 1.0, "eye": Vector3(0, 1.1, -2.2), "anim_rate": 0.45},
+	"alien_bug": {"name": "Spider Bug", "model": "res://models/creatures/alien_bug.glb", "scale": 3.6,
+		"walk": "Run", "run": "Run", "idle": "Idle", "attack": "Attack_000",
+		"speed": 1.15, "sight": 0.8, "eye": Vector3(0, 1.3, -0.9), "anim_rate": 0.35},
+	"squirrel": {"name": "Undead Squirrel", "model": "res://models/creatures/squirrel.glb", "scale": 0.8,
+		"walk": "Run", "run": "Run", "idle": "Idle_000", "attack": "Attack_000",
+		"speed": 1.1, "sight": 1.1, "eye": Vector3(0, 2.3, -0.9), "anim_rate": 0.3},
+	"forest_monster": {"name": "Overgrowth", "model": "res://models/creatures/forest_monster.glb", "scale": 0.11,
+		"walk": "Walk", "run": "Walk", "idle": "Idle", "attack": "Attack",
+		"speed": 0.85, "sight": 1.3, "eye": Vector3(0, 2.3, -0.6), "anim_rate": 0.5},
+}
 
 var state: State = State.PATROL
 var game          # game.gd (untyped: calls its grid helpers)
@@ -31,22 +54,26 @@ var _stuck_t := 0.0
 var _last_pos := Vector3.ZERO
 var _idle_growl := 6.0
 
+var kind := "rat"
 var _visual: Node3D
-var _arms: Array[Node3D] = []
-var _legs: Array[Node3D] = []
+var _anim: AnimationPlayer
+var _cfg: Dictionary
+var _current_anim := ""
 var _eye_light: OmniLight3D
 var _marker_mat: StandardMaterial3D
 var _growl: AudioStreamPlayer3D
 
 
-func setup(g, p, level: int, variant: int) -> void:
+func setup(g, p, level: int, creature_kind: String) -> void:
 	game = g
 	player = p
-	patrol_speed = 1.9 + 0.3 * level
-	chase_speed = 3.5 + 0.45 * level     # floor 1 creatures outrun a walking Sam
-	sight = 12.0 + 1.5 * level
-	_t = variant * 1.7
-	_build_visual(level, variant)
+	kind = creature_kind if KINDS.has(creature_kind) else "rat"
+	_cfg = KINDS[kind]
+	patrol_speed = (1.9 + 0.3 * level) * _cfg["speed"]
+	chase_speed = (3.5 + 0.45 * level) * _cfg["speed"]   # floor 1 creatures outrun a walking Ryan
+	sight = (12.0 + 1.5 * level) * _cfg["sight"] * float(GameState.diff()["sight"])
+	_t = randf() * 5.0
+	_build_visual()
 
 
 func _ready() -> void:
@@ -70,86 +97,25 @@ func _ready() -> void:
 
 
 # --- Look -------------------------------------------------------------------
-func _build_visual(level: int, variant: int) -> void:
+func _build_visual() -> void:
 	_visual = Node3D.new()
 	add_child(_visual)
-	var skins := [Color(0.24, 0.15, 0.14), Color(0.14, 0.2, 0.13), Color(0.17, 0.11, 0.2)]
-	var skin := StandardMaterial3D.new()
-	skin.albedo_color = skins[clampi(level - 1, 0, 2)].lightened(0.06 * variant)
-	skin.roughness = 0.35
-	skin.metallic_specular = 0.8
-	skin.rim_enabled = true
-	skin.rim = 0.15
-	var dark := StandardMaterial3D.new()
-	dark.albedo_color = Color(0.08, 0.05, 0.05)
-	var eye := StandardMaterial3D.new()
-	eye.albedo_color = Color(1, 0.1, 0.05)
-	eye.emission_enabled = true
-	eye.emission = Color(1, 0.1, 0.05)
-	eye.emission_energy_multiplier = 6.0
-
-	var torso_mesh := CapsuleMesh.new()
-	torso_mesh.radius = 0.36
-	torso_mesh.height = 1.35
-	_part(torso_mesh, skin, Vector3(0, 1.15, 0.05), Vector3(deg_to_rad(65), 0, 0))
-	var head_mesh := SphereMesh.new()
-	head_mesh.radius = 0.3
-	head_mesh.height = 0.5
-	_part(head_mesh, skin, Vector3(0, 1.42, -0.6), Vector3.ZERO)
-	var jaw_mesh := BoxMesh.new()
-	jaw_mesh.size = Vector3(0.36, 0.1, 0.22)
-	_part(jaw_mesh, dark, Vector3(0, 1.25, -0.78), Vector3(deg_to_rad(20), 0, 0))
-	for sx in [-1.0, 1.0]:
-		var eye_mesh := SphereMesh.new()
-		eye_mesh.radius = 0.055
-		eye_mesh.height = 0.11
-		_part(eye_mesh, eye, Vector3(0.11 * sx, 1.5, -0.86), Vector3.ZERO)
-		var arm := Node3D.new()
-		arm.position = Vector3(0.42 * sx, 1.3, -0.35)
-		_visual.add_child(arm)
-		var limb := MeshInstance3D.new()
-		var lm := CapsuleMesh.new()
-		lm.radius = 0.08
-		lm.height = 1.45
-		limb.mesh = lm
-		limb.material_override = skin
-		limb.position.y = -0.65
-		arm.add_child(limb)
-		var claw := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.0
-		cm.bottom_radius = 0.07
-		cm.height = 0.35
-		claw.mesh = cm
-		claw.material_override = dark
-		claw.position.y = -1.45
-		claw.rotation.x = PI
-		arm.add_child(claw)
-		_arms.append(arm)
-		var leg := Node3D.new()
-		leg.position = Vector3(0.24 * sx, 0.8, 0.35)
-		_visual.add_child(leg)
-		var lmesh := MeshInstance3D.new()
-		var lcap := CapsuleMesh.new()
-		lcap.radius = 0.11
-		lcap.height = 0.95
-		lmesh.mesh = lcap
-		lmesh.material_override = skin
-		lmesh.position.y = -0.4
-		leg.add_child(lmesh)
-		_legs.append(leg)
-	for i in 7:
-		var sm := CylinderMesh.new()
-		sm.top_radius = 0.0
-		sm.bottom_radius = 0.06
-		sm.height = 0.45 - i * 0.04
-		_part(sm, dark, Vector3(0.0, 1.6 - i * 0.1, -0.3 + i * 0.16), Vector3(deg_to_rad(-35), 0, deg_to_rad(18.0 * (i % 3 - 1))))
+	var model: Node3D = load(_cfg["model"]).instantiate()
+	model.rotation.y = PI              # models face +Z; creatures move along -Z
+	model.scale = Vector3.ONE * float(_cfg["scale"])
+	_visual.add_child(model)
+	_anim = model.find_child("AnimationPlayer", true, false)
+	if _anim:
+		for n in [_cfg["walk"], _cfg["run"], _cfg["idle"]]:
+			if _anim.has_animation(n):
+				_anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
+		_play(_cfg["idle"])
 
 	_eye_light = OmniLight3D.new()
 	_eye_light.light_color = Color(1, 0.15, 0.1)
 	_eye_light.light_energy = 1.4
-	_eye_light.omni_range = 3.5
-	_eye_light.position = Vector3(0, 1.5, -1.1)
+	_eye_light.omni_range = 3.0
+	_eye_light.position = _cfg["eye"]
 	_visual.add_child(_eye_light)
 
 	# Red disc marker for the security cameras.
@@ -166,16 +132,6 @@ func _build_visual(level: int, variant: int) -> void:
 	marker.position.y = 3.0
 	marker.layers = CCTV_LAYER
 	add_child(marker)
-
-
-func _part(mesh: Mesh, m: Material, pos: Vector3, rot: Vector3) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = m
-	mi.position = pos
-	mi.rotation = rot
-	_visual.add_child(mi)
-	return mi
 
 
 # --- Behaviour --------------------------------------------------------------
@@ -221,7 +177,7 @@ func _update_senses() -> void:
 			_growl.play()
 	elif state == State.CHASE:
 		_lost += 0.2
-		if _lost > 3.5:
+		if _lost > float(GameState.diff()["lose_time"]):
 			state = State.SEARCH
 			_set_path_to(_last_seen)
 
@@ -232,10 +188,10 @@ func _can_see_player() -> bool:
 	var to: Vector3 = player.global_position - global_position
 	to.y = 0.0
 	var d := to.length()
-	var view_range := sight + (4.0 if player.flashlight_on else 0.0)
+	var view_range := sight + (float(GameState.diff()["flash_bonus"]) if player.flashlight_on else 0.0)
 	if d > view_range:
 		return false
-	if d > 3.0:
+	if d > float(GameState.diff()["sense_radius"]):
 		var fwd := -global_transform.basis.z
 		if fwd.dot(to.normalized()) < -0.15:
 			return false  # can't see behind itself (but can sense very close)
@@ -327,15 +283,28 @@ func _check_catch() -> void:
 		caught_player.emit(self)
 
 
+func _play(anim_name: String, speed: float = 1.0) -> void:
+	if _anim == null or not _anim.has_animation(anim_name):
+		return
+	_anim.speed_scale = speed
+	if _current_anim != anim_name or not _anim.is_playing():
+		_current_anim = anim_name
+		_anim.play(anim_name, 0.2)
+
+
 func _animate(delta: float) -> void:
 	var moving := Vector2(velocity.x, velocity.z).length()
-	var rate := 4.0 + moving * 2.0
-	_visual.position.y = sin(_t * rate) * 0.04 * (1.0 + moving * 0.3)
-	_visual.rotation.z = sin(_t * rate * 0.5) * 0.05
-	for i in _arms.size():
-		var phase := float(i) * PI
-		_arms[i].rotation.x = -0.4 + sin(_t * rate * 0.5 + phase) * (0.25 + moving * 0.12)
-		_legs[i].rotation.x = sin(_t * rate * 0.5 + phase + PI) * (0.1 + moving * 0.12)
+	# Skeletal animation: idle when still, walk/run cycle synced to speed,
+	# and an attack swipe when it's about to reach Ryan.
+	if _anim:
+		var close: bool = state == State.CHASE and player != null and global_position.distance_to(player.global_position) < 2.4
+		if state == State.STUNNED or moving < 0.2:
+			_play(_cfg["idle"], 1.0)
+		elif close:
+			_play(_cfg["attack"], 1.4)
+		else:
+			var anim_name: String = _cfg["run"] if state == State.CHASE else _cfg["walk"]
+			_play(anim_name, maxf(0.4, moving * float(_cfg["anim_rate"])))
 	# Eyes glow brighter while hunting (feedback that it has seen you).
 	var target_e := 3.0 if state == State.CHASE else 1.4
 	_eye_light.light_energy = lerpf(_eye_light.light_energy, target_e, clampf(delta * 4.0, 0.0, 1.0))

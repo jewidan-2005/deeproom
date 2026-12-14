@@ -36,7 +36,8 @@ var _hints: Label
 
 var _radio_panel: PanelContainer
 var _radio_text: Label
-var _radio_queue: Array[String] = []
+var _radio_speaker: Label
+var _radio_queue: Array = []   # [text, speaker] pairs
 var _radio_left := 0.0
 
 var _cctv_layer: CanvasLayer
@@ -133,21 +134,6 @@ func _ready() -> void:
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(bottom)
 
-	_radio_panel = PanelContainer.new()
-	_radio_panel.add_theme_stylebox_override("panel", UI.box(Color(0.02, 0.06, 0.04, 0.85), UI.ACCENT, 2, 8, 16, 10))
-	_radio_panel.custom_minimum_size = Vector2(520, 0)
-	_radio_panel.size_flags_vertical = Control.SIZE_SHRINK_END
-	_radio_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_radio_panel.modulate.a = 0.0
-	bottom.add_child(_radio_panel)
-	var rbox := VBoxContainer.new()
-	_radio_panel.add_child(rbox)
-	rbox.add_child(UI.make_label("RADIO  ·  NOUR (CAMERA ROOM)", 14, UI.ACCENT))
-	_radio_text = UI.make_label("", 19, UI.TEXT)
-	_radio_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_radio_text.custom_minimum_size = Vector2(488, 0)
-	rbox.add_child(_radio_text)
-
 	bottom.add_child(_spacer())
 
 	var status_panel := _hud_panel()
@@ -166,6 +152,26 @@ func _ready() -> void:
 	sv.add_child(_battery)
 	_hints = UI.make_label("WASD move · SHIFT sprint · E interact\nF flashlight · TAB cameras · ESC pause", 13, UI.TEXT_DIM)
 	sv.add_child(_hints)
+
+	# ---------- Subtitles: John's radio, bright white, bottom-middle ----------
+	var subs := VBoxContainer.new()
+	subs.set_anchors_preset(Control.PRESET_FULL_RECT)
+	subs.alignment = BoxContainer.ALIGNMENT_END
+	subs.offset_bottom = -26
+	subs.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(subs)
+	_radio_panel = UI.subtitle_panel()
+	_radio_panel.modulate.a = 0.0
+	subs.add_child(_radio_panel)
+	var rbox := VBoxContainer.new()
+	rbox.add_theme_constant_override("separation", 2)
+	_radio_panel.add_child(rbox)
+	_radio_speaker = UI.make_label("JOHN  ·  CAMERA ROOM  (RADIO)", 15, UI.ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
+	UI.outline(_radio_speaker, 5)
+	rbox.add_child(_radio_speaker)
+	_radio_text = UI.make_subtitle_label()
+	_radio_text.custom_minimum_size = Vector2(620, 0)
+	rbox.add_child(_radio_text)
 
 	# ---------- Centre overlays ----------
 	_crosshair = Control.new()
@@ -290,7 +296,7 @@ func _build_cctv() -> void:
 	_cctv_title = UI.make_label("OPERATOR VIEW", 22, UI.ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
 	UI.outline(_cctv_title, 6)
 	info.add_child(_cctv_title)
-	var legend := UI.make_label("GREEN = Sam    RED = creature (pulsing = hunting)    BLUE = keycard    YELLOW = exit\nSam stays still while you watch.  Press TAB to return to Sam.", 16, UI.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	var legend := UI.make_label("GREEN = Ryan    RED = creature (pulsing = hunting)    BLUE = keycard    YELLOW = exit\nRyan stays still while you watch.  Press TAB to return to Ryan.", 16, UI.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 	UI.outline(legend, 5)
 	info.add_child(legend)
 
@@ -314,7 +320,9 @@ func _process(delta: float) -> void:
 # --- Status -----------------------------------------------------------------
 func set_floor(floor_name: String, wing: String, level: int, total: int) -> void:
 	_floor_label.text = "%s  ·  %s" % [floor_name, wing]
-	_level_label.text = "LEVEL %d / %d" % [level, total]
+	var d: Dictionary = GameState.diff()
+	_level_label.text = "LEVEL %d / %d   ·   %s" % [level, total, d["name"]]
+	_level_label.add_theme_color_override("font_color", Color(d["color"], 0.85))
 	_cctv_title.text = "OPERATOR VIEW  ·  ALL CAMERAS  ·  %s" % floor_name
 
 
@@ -434,20 +442,24 @@ func set_gameplay_visible(on: bool) -> void:
 
 
 # --- Radio ------------------------------------------------------------------
-func radio_say(text: String, urgent: bool = false) -> void:
+func radio_say(text: String, urgent: bool = false, speaker: String = "JOHN") -> void:
 	if urgent:
 		_radio_queue.clear()
-		_show_radio(text)
+		_show_radio(text, speaker)
 		return
 	if _radio_left > 0.0:
-		if not _radio_queue.has(text) and _radio_queue.size() < 4:
-			_radio_queue.append(text)
+		for item in _radio_queue:
+			if item[0] == text:
+				return
+		if _radio_queue.size() < 4:
+			_radio_queue.append([text, speaker])
 	else:
-		_show_radio(text)
+		_show_radio(text, speaker)
 
 
-func _show_radio(text: String) -> void:
+func _show_radio(text: String, speaker: String) -> void:
 	Sfx.play("radio", randf_range(0.9, 1.1), -8.0)
+	_radio_speaker.text = speaker + ("  ·  CAMERA ROOM  (RADIO)" if speaker == "JOHN" else "")
 	_radio_text.text = text
 	_radio_text.visible_ratio = 0.0
 	_radio_left = 2.6 + text.length() * 0.045
@@ -461,4 +473,5 @@ func _next_radio() -> void:
 		var tw := create_tween()
 		tw.tween_property(_radio_panel, "modulate:a", 0.0, 0.4)
 	else:
-		_show_radio(_radio_queue.pop_front())
+		var item: Array = _radio_queue.pop_front()
+		_show_radio(item[0], item[1])

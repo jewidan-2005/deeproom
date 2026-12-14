@@ -1,5 +1,5 @@
 extends CharacterBody3D
-## Sam - the runner. First-person movement, sprint/stamina, flashlight/battery.
+## Ryan - the runner (player). First-person movement, sprint/stamina, flashlight/battery.
 ## Sprinting makes noise that creatures can hear (emits `noise`).
 
 signal noise(pos: Vector3, radius: float)
@@ -18,6 +18,8 @@ var sprinting := false
 var battery := 1.0
 var flashlight_on := true
 var invulnerable := 0.0
+var _diff: Dictionary = GameState.diff()   # difficulty preset (see game_state.gd)
+var _flash_energy := 3.2
 
 var head: Node3D
 var camera: Camera3D
@@ -55,8 +57,9 @@ func _ready() -> void:
 
 	flashlight = SpotLight3D.new()
 	flashlight.light_color = Color(1.0, 0.95, 0.82)
-	flashlight.light_energy = 3.2
-	flashlight.spot_range = 22.0
+	_flash_energy = 3.2 * float(_diff["flashlight"])
+	flashlight.light_energy = _flash_energy
+	flashlight.spot_range = 22.0 * float(_diff["flashlight"])
 	flashlight.spot_angle = 27.0
 	flashlight.spot_attenuation = 0.8
 	flashlight.shadow_enabled = true
@@ -116,11 +119,11 @@ func _physics_process(delta: float) -> void:
 	# Sprint + stamina
 	sprinting = controls_enabled and Input.is_action_pressed("sprint") and input.length() > 0.1 and not exhausted
 	if sprinting:
-		stamina = maxf(0.0, stamina - delta * 0.28)
+		stamina = maxf(0.0, stamina - delta * float(_diff["stamina_drain"]))
 		if stamina <= 0.0:
 			exhausted = true
 	else:
-		stamina = minf(1.0, stamina + delta * 0.17)
+		stamina = minf(1.0, stamina + delta * float(_diff["stamina_regen"]))
 		if exhausted and stamina > 0.35:
 			exhausted = false
 
@@ -139,7 +142,7 @@ func _physics_process(delta: float) -> void:
 			_step_acc = 0.0
 			Sfx.play("step", randf_range(0.85, 1.1), -4.0 if sprinting else -14.0)
 			if sprinting:
-				noise.emit(global_position, 12.0)
+				noise.emit(global_position, float(_diff["noise_radius"]))
 		_bob_t += delta * hspeed * 2.0
 	var bob := 0.0
 	if Settings.head_bob:
@@ -157,17 +160,17 @@ func _physics_process(delta: float) -> void:
 
 	# Flashlight battery: 80 s of light, recharges in ~40 s.
 	if flashlight_on:
-		battery = maxf(0.0, battery - delta / 80.0)
+		battery = maxf(0.0, battery - delta / float(_diff["battery_drain"]))
 		if battery < 0.15:
-			flashlight.light_energy = 3.2 * (0.4 + 0.6 * float(randf() > 0.15))
+			flashlight.light_energy = _flash_energy * (0.4 + 0.6 * float(randf() > 0.15))
 		else:
-			flashlight.light_energy = 3.2
+			flashlight.light_energy = _flash_energy
 		if battery <= 0.0:
 			flashlight_on = false
 			flashlight.visible = false
 			Sfx.play("denied", 1.4, -10.0)
 	else:
-		battery = minf(1.0, battery + delta / 40.0)
+		battery = minf(1.0, battery + delta / float(_diff["battery_recharge"]))
 
 	invulnerable = maxf(0.0, invulnerable - delta)
 

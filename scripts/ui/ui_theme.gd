@@ -159,3 +159,25 @@ static func make_bar(fill: Color, width: float = 180.0) -> ProgressBar:
 static func outline(l: Label, size: int = 6, color: Color = Color(0, 0, 0, 0.9)) -> void:
 	l.add_theme_constant_override("outline_size", size)
 	l.add_theme_color_override("font_outline_color", color)
+
+
+# --- Subtitles ----------------------------------------------------------------
+# One subtitle style for the radio in-game AND the story cutscenes:
+# bright white text, dark translucent backing, bottom-middle of the screen.
+const SUBTITLE := Color(1, 1, 1)
+
+
+static func subtitle_panel() -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", box(Color(0, 0, 0, 0.62), Color(0, 0, 0, 0), 0, 8, 22, 10))
+	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return p
+
+
+static func make_subtitle_label() -> Label:
+	var l := make_label("", 24, SUBTITLE, HORIZONTAL_ALIGNMENT_CENTER)
+	outline(l, 6, Color(0, 0, 0, 1))
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(760, 0)
+	return l

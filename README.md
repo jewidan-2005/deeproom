@@ -29,18 +29,33 @@ A self-contained 64-bit Windows executable (`DeepRoom.exe`) is included in the r
 1. Install **Godot 4.3+** (standard build, not .NET; built and exported with **Godot 4.7.2**).
 2. Open Godot → **Import** → select `project.godot` → press **F5** (or run `godot --path .` from the repo root).
 
-**Controls at a glance:** `WASD` Move · `Mouse` Look · `Shift` Sprint · `E` Interact / Hold at main gate · `F` Flashlight · `TAB`/`C` Security Cameras · `ESC`/`P` Pause (see [How to play](#2-how-to-play) for full rules).
+**Controls at a glance:** `WASD` Move · `Mouse` Look · `Shift` Sprint · `E` Interact / Hold at the emergency phone · `F` Flashlight · `TAB`/`C` Security Cameras · `ESC`/`P` Pause (see [How to play](#2-how-to-play) for full rules).
 
 ---
 
 ## 1. The story
 
-Lab DEEPROOM sits in an abandoned industrial zone. It ran secret experiments on animals. The
-experiments failed, and the creatures that came out of the tanks spread through all three floors
-and killed everyone. Only two people survived, locked in the **security camera room**:
+The story has three parts.
 
-* **Nour, the Operator**, watches every camera feed and guides Sam over the radio.
-* **Sam, the Runner (you)**, has to get down all three floors to the **main gate** and radio for help.
+**Part I: The Outbreak** is a skippable cutscene that plays after **Start Game**. Lab DEEPROOM
+sits in an abandoned industrial zone and runs secret experiments on animals. Tonight the
+experiments fail, and the creatures that come out of the tanks spread through all three floors
+and kill everyone. The cutscene ends with only the two night-shift security guards alive, locked
+in the **security camera room**:
+
+* **John, the Operator**, stays on the cameras and guides Ryan over the radio.
+* **Ryan, the Runner (you)**, has to get down all three floors to the **emergency phone** by the
+  main gate and call for help.
+
+**Part II: The Escape** is the playable game, three floors from Floor 3 down to Floor 1.
+
+**Ending.** Ryan calls emergency services. A response team rescues both guards, then the
+authorities seal the lab, decontaminate all three floors and quarantine the area. After this
+cutscene the RESCUED screen shows your score.
+
+All story dialogue is in `scripts/game/story.gd` (cutscenes) and `scripts/game/level_data.gd`
+(John's lines at the start of each floor). Subtitles are bright white at the bottom middle of the
+screen, with the speaker's name above them.
 
 ## 2. How to play
 
@@ -48,7 +63,7 @@ and killed everyone. Only two people survived, locked in the **security camera r
 |---|---|
 | 1 | Find the floor **KEYCARD** (blue, glowing). |
 | 2 | Reach the **exit door**. The red light turns green once you have the card. Press **E**. |
-| 3 | On Floor 1, **hold E** at the main gate to send the distress call (3.5 s). |
+| 3 | On Floor 1, **hold E** on the **emergency phone** to call for help (3.5 s). |
 
 | Key | Action |
 |---|---|
@@ -57,12 +72,28 @@ and killed everyone. Only two people survived, locked in the **security camera r
 | Shift | Sprint (uses stamina, and **creatures hear it**) |
 | E | Interact / open door / hold to transmit |
 | F | Flashlight on/off (battery drains while on, recharges while off) |
-| TAB or C | **Security cameras**: Nour's top-down view of the whole floor |
+| TAB or C | **Security cameras**: John's top-down view of the whole floor |
 | ESC or P | Pause menu |
 
 **Rules.** You have 3 lives. When a creature catches you, you lose a life and go back to the
 stairwell. You keep any keycard you already picked up. Creatures spot a lit flashlight from further
-away. While you watch the cameras Sam stands still, but the creatures keep moving.
+away. While you watch the cameras Ryan stands still, but the creatures keep moving.
+
+**Difficulty.** After **Start Game** you pick a mode. The picker lists every change before you commit, and the game remembers your last choice:
+
+| | Normal | Hard | Survival |
+|---|---|---|---|
+| Creature sight range | standard | +25 % | +50 % |
+| Extra sight when your flashlight is on | +4 m | +6 m | +8 m |
+| Sensed up close, even from behind | 3 m | 4.5 m | 6 m |
+| Keeps hunting after losing you | 3.5 s | 5 s | 7 s |
+| Sprint noise carries | 12 m | 15 m | 18 m |
+| Flashlight battery (drain / recharge) | 80 s / 40 s | 55 s / 55 s | 35 s / 75 s |
+| Stamina (sprint / full recovery) | ~3.5 s / ~6 s | ~2.8 s / ~8 s | ~2.2 s / ~11 s |
+| Lighting | dim | dark | pitch black, thick fog |
+| Score multiplier | x1 | x1.5 | x2 |
+
+All of these values are in `DIFFICULTIES` in `scripts/autoload/game_state.gd`.
 
 **Score.** Sample +100 · Keycard +250 · Floor cleared +500, plus a speed bonus · Escape +1000, plus 250 per life left.
 
@@ -86,27 +117,37 @@ are no licensing issues. The UI uses Godot's built-in default font.
 ```
 DeepRoom.exe            Standalone Windows x64 executable (Git LFS)
 export_presets.cfg      Godot export preset for rebuilding DeepRoom.exe
+models/
+  creatures/            4 rigged, animated creatures (.glb, CC0) - see Credits
+audio/
+  theme.mp3             Theme song (menu 80 %, story 80 %, in-game 15 %)
 scenes/
   main_menu.tscn        Main menu (root node + script)
+  intro.tscn            Part I story cutscene (plays after Start Game)
   game.tscn             One floor of the lab (root node + script)
 scripts/
   autoload/
     settings.gd         Saved preferences + input map + best score
     game_state.gd       Score, lives, level, timer (survives floor changes)
     sfx.gd              All sound effects, synthesised at start-up
+    music.gd            Theme song player: volume per screen, clean quit
   ui/
     ui_theme.gd         ONE shared theme + button/label factory (consistency)
     overlay.gd          Base class for every modal window
     confirm_box.gd      "Are you sure?" dialog (error prevention)
     settings_panel.gd   Settings window (shared by main menu and pause menu)
     instructions_panel.gd
-    hearts.gd, logo.gd  Lives widget, animated logo
+    difficulty_panel.gd Normal / Hard / Survival picker shown after Start Game
+    menu_backdrop.gd    Live 3D corridor behind the main menu (creature crosses every 20-30 s)
+    story_player.gd     Cutscene player (white bottom-centre subtitles, SPACE next, ESC skip)
+    hearts.gd           Lives widget
   game/
-    game.gd             Rules, floors, cameras, Nour's radio hints
-    level_data.gd       The 3 floor maps (text grids) + story lines
+    game.gd             Rules, floors, cameras, John's radio hints, ending
+    level_data.gd       The 3 floor maps (text grids) + John's floor lines
+    story.gd            Prologue and ending cutscene scripts
     level_builder.gd    Turns a text map into 3D walls, lights, doors and props
     player.gd           First-person movement, stamina, flashlight
-    monster.gd          Creature AI: patrol, chase, search, stunned
+    monster.gd          Creature catalogue (model, size, speed, sight per kind) + AI: patrol, chase, search, stunned
     pickup.gd           Samples, keycards, med-kits
     hud.gd              Heads-up display + radio + camera-view overlay
     pause_menu.gd       Pause menu
@@ -114,13 +155,14 @@ scripts/
 shaders/
   menu_bg.gdshader      CRT monitor background
   cctv.gdshader         Security-camera post effect
+  crt_overlay.gdshader  Menu overlay: dark band behind the buttons, vignette, scanlines
 ```
 
 ## 5. Requirements checklist
 
 | Requirement (from the brief) | Where it is |
 |---|---|
-| **A. Main Menu**: title + logo, Start, Instructions, Settings, Exit | `main_menu.gd`. The animated eye/camera logo is in `logo.gd`. |
+| **A. Main Menu**: title + logo, Start, Instructions, Settings, Exit | `main_menu.gd`. The logo is the team artwork `deep_room_screen_transparent.png`. |
 | **B. Pause / Resume / Restart / Main Menu / Exit** | `pause_menu.gd`. There is also a clickable **PAUSE** button on the HUD. |
 | **C. Score, lives, timer, level, win/game-over message** | `hud.gd` (always on screen) and `end_screen.gd` |
 | **D. Confirmation before Exit / Restart** | `confirm_box.gd`, used by Restart, Main Menu and Exit |
@@ -136,24 +178,25 @@ shaders/
 | **Error prevention** | Restart, Main Menu and Exit each open a confirmation that says exactly what will be lost (for example the current score). **Cancel has focus by default**, and the destructive button is red and on the right. ESC always means "cancel". Start Game locks the menu buttons so a double-click can't start two games. The game **auto-pauses when the window loses focus**. The transmit bar drains slowly instead of resetting if E is released. The flashlight refuses to turn on with an empty battery, with a sound. |
 | **User control & freedom** | Start, Pause (ESC, P or the HUD button), Resume (ESC again or the button), Restart, Main Menu and Exit are always available. Everything works with the mouse **or** the keyboard alone (arrows + Enter). Settings (volume, mouse sensitivity, fullscreen, head-bob, operator hints) apply live and are saved. You choose when to open the cameras. |
 | **Consistency** | One theme (`ui_theme.gd`) styles every screen. All dialogs share one base class (`overlay.gd`): same dim background, panel, title, button row, and ESC = back. Colours mean the same thing everywhere: **green** = safe/interactive, **red** = danger/destructive, **blue** = keycard/info, **yellow** = exit/warning. The same Settings window opens from the main menu and the pause menu. |
-| **Simplicity** | The goal is the same on every floor: keycard, then door. The instructions fit on one screen in four short sections. The HUD sits in the corners so the centre stays clear. Nour's radio hints tell you what to do next in plain words ("The keycard is to your left, about 12 meters"), and they can be switched off for a harder game. |
+| **Simplicity** | The goal is the same on every floor: keycard, then door. The instructions fit on one screen in four short sections. The HUD sits in the corners so the centre stays clear. John's radio hints tell you what to do next in plain words ("The keycard is to your left, about 12 meters"), and they can be switched off for a harder game. |
 
 ## 7. Suggested demo video (2–3 min)
 
 | Time | Show | Narrator (rotate across members) |
 |---|---|---|
-| 0:00–0:20 | Main menu: hover buttons, open Instructions, open Settings and change volume | Story + main menu + consistency |
-| 0:20–0:35 | Click Exit, then **Cancel** | Error prevention |
+| 0:00–0:20 | Main menu with the theme song: hover buttons, open Instructions, open Settings and change volume | Main menu + consistency |
+| 0:20–0:35 | Start Game: show a few lines of the Part I cutscene, then press ESC to skip it | Story + user control |
+| (any time) | Click Exit, then **Cancel** | Error prevention |
 | 0:35–1:10 | Start the game: HUD, radio, pick up a sample (+100), press E at the locked door (denied) | Visibility + feedback |
 | 1:10–1:30 | Press TAB: camera view with red creatures, then TAB back | The two-survivor mechanic |
 | 1:30–1:50 | Pick up the keycard (light turns green), open the stairwell, floor-cleared banner | Feedback |
 | 1:50–2:10 | ESC: pause menu, Resume, ESC again, Restart, then Cancel in the confirmation | User control |
-| 2:10–2:40 | Get caught: red flash, lose a heart. Then show the Game Over or win screen | Win/lose messages |
+| 2:10–2:40 | Get caught: red flash, lose a heart. Then Floor 1: hold E on the emergency phone, show the rescue ending and the RESCUED screen | Win/lose messages |
 
 ## 8. Possible Q&A
 
-* **Why 3D?** The idea of two survivors needs a contrast between Sam's dark, limited first-person
-  view and Nour's all-seeing camera view. The TAB switch between those two views is the core of the game.
+* **Why 3D?** The idea of two survivors needs a contrast between Ryan's dark, limited first-person
+  view and John's all-seeing camera view. The TAB switch between those two views is the core of the game.
 * **How does the creature AI work?** Each floor is a grid. Creatures use breadth-first search to
   find paths, a raycast to check line of sight, and a small state machine
   (patrol → chase → search → patrol). Sprinting creates a noise event that makes nearby creatures search.
@@ -162,5 +205,21 @@ shaders/
 
 ## 9. Credits
 
-Code, procedural art and synthesised audio were written for this project. Godot Engine
+Code, procedural art and synthesised sound effects were written for this project. Godot Engine
 (MIT licence) and Godot's default font are used.
+
+**Creatures** (all CC0 / public domain, by CDmir (Čestmír Dammer), from OpenGameArt.org, made
+for the Kelgar project, www.kelgar.org). They were converted from Blender to .glb for this project.
+Each time a floor loads it draws its creatures at random from these four, with no repeats on a
+floor: 2 on Floor 3, 2 on Floor 2 and 3 on Floor 1.
+
+| In game | Original asset |
+|---|---|
+| Giant Lab Rat | [Evil Giant Rat](https://opengameart.org/content/evil-giant-rat) |
+| Spider Bug | [Alien Bug Animated](https://opengameart.org/content/alien-bug-animated) |
+| Undead Squirrel | [Undead Squirrel (animated)](https://opengameart.org/content/undead-squirrel-animated) |
+| Overgrowth | [Forest Monster](https://opengameart.org/content/forest-monster) (texture derived from work by Rick Hoppmann). Also appears in the main-menu backdrop. |
+
+**Theme song:** "Saw Theme Song - Hello Zepp", uploaded by ROMEwolfboy357. "Hello Zepp" is
+Charlie Clouser's theme from the film *Saw*. It is third-party, copyrighted music, credited here
+as the brief requires ("acknowledge their sources").

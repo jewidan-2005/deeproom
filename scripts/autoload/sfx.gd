@@ -55,6 +55,7 @@ func _build() -> void:
 	_streams["win"] = _make(_concat([_tone(392.0, 0.15, 0.3, "square"), _tone(523.0, 0.15, 0.3, "square"), _tone(659.0, 0.15, 0.3, "square"), _tone(784.0, 0.5, 0.3, "square")]))
 	_streams["lose"] = _make(_concat([_tone(392.0, 0.25, 0.35, "square"), _tone(330.0, 0.25, 0.35, "square"), _tone(262.0, 0.25, 0.35, "square"), _tone(196.0, 0.7, 0.35, "square")]))
 	_streams["transmit"] = _make(_concat([_tone(1200.0, 0.05, 0.2, "sine"), _silence(0.05), _tone(1200.0, 0.05, 0.2, "sine")]))
+	_streams["ring"] = _make(_concat([_mix(_tone(440.0, 0.4, 0.22, "sine"), _tone(480.0, 0.4, 0.22, "sine")), _silence(0.2), _mix(_tone(440.0, 0.4, 0.22, "sine"), _tone(480.0, 0.4, 0.22, "sine"))]))
 	var hum := _make(_hum(2.0))
 	hum.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	hum.loop_begin = 0

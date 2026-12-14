@@ -33,7 +33,7 @@ func _init() -> void:
 	_again.pressed.connect(func(): game.restart_run())
 	menu.pressed.connect(func(): game.go_to_main_menu())
 	exit.pressed.connect(func():
-		confirm.ask("EXIT GAME?", "Close DeepRoom and return to your desktop?", "EXIT", func(): get_tree().quit())
+		confirm.ask("EXIT GAME?", "Close DeepRoom and return to your desktop?", "EXIT", func(): Music.quit_game())
 	)
 
 
@@ -48,17 +48,17 @@ func setup(g, confirm_box) -> void:
 
 func show_result(won: bool, floor_name: String) -> void:
 	if won:
-		title_label.text = "SIGNAL SENT"
+		title_label.text = "RESCUED"
 		title_label.add_theme_color_override("font_color", UI.ACCENT)
-		_sub.text = "Nour's voice cracks over the radio: \"They heard us, Sam. Rescue is on the way.\"\nYou escaped Lab DEEPROOM."
+		_sub.text = "John and Ryan were evacuated alive. The authorities sealed Lab DEEPROOM and quarantined the area.\nYou escaped."
 		panel.add_theme_stylebox_override("panel", UI.box(Color(UI.PANEL, 0.97), UI.ACCENT, 3, 10, 30, 24))
 	else:
 		title_label.text = "SIGNAL LOST"
 		title_label.add_theme_color_override("font_color", UI.DANGER)
-		_sub.text = "The creatures caught Sam on %s.\nNour's radio goes silent. GAME OVER." % floor_name
+		_sub.text = "The creatures caught Ryan on %s.\nJohn's radio goes silent. GAME OVER." % floor_name
 		panel.add_theme_stylebox_override("panel", UI.box(Color("160909", 0.97), UI.DANGER, 3, 10, 30, 24))
-	_stats.text = "Score  %d\nTime  %s     Samples  %d     Lives left  %d" % [
-		GameState.score, GameState.format_time(GameState.elapsed), GameState.samples, GameState.lives]
+	_stats.text = "%s  (score x%s)\nScore  %d\nTime  %s     Samples  %d     Lives left  %d" % [
+		GameState.diff()["name"], str(GameState.diff()["score_mult"]).trim_suffix(".0"), GameState.score, GameState.format_time(GameState.elapsed), GameState.samples, GameState.lives]
 	if Settings.submit_score(GameState.score):
 		_best.text = "NEW BEST SCORE!"
 	else:

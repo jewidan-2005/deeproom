@@ -3,9 +3,10 @@ extends RefCounted
 ##
 ## Map legend (1 character = one 4 x 4 m cell):
 ##   #  wall              .  corridor / room floor
-##   S  Sam's start       K  floor keycard (required to open the exit)
+##   S  Ryan's start       K  floor keycard (required to open the exit)
 ##   D  exit door         o  research sample (+100 score)
-##   M  creature spawn    L  ceiling lamp
+##   M  creature spawn       L  ceiling lamp
+##   (each floor draws distinct random creature kinds from the pool in monster.gd)
 ##   H  med-kit (+1 life, or +50 score when lives are full)
 
 const LEVELS := [
@@ -28,9 +29,9 @@ const LEVELS := [
 			"###############",
 		],
 		"intro": [
-			"Sam, can you hear me? It's Nour. I'm still in the camera room - I can see every floor from here.",
+			"Ryan, can you hear me? It's John. I'm locked in the camera room - I can see every floor from here.",
 			"The stairwell door is sealed. Find this floor's KEYCARD first, then get to the door.",
-			"Press TAB any time to see what my cameras see. And Sam... don't run unless you have to. They hear footsteps.",
+			"Press TAB any time to see what my cameras see. And Ryan... don't run unless you have to. They hear footsteps.",
 		],
 	},
 	{
@@ -61,7 +62,7 @@ const LEVELS := [
 	{
 		"floor": "FLOOR 1",
 		"wing": "MAIN GATE",
-		"door": "MAIN GATE",
+		"door": "EMERGENCY PHONE",
 		"final": true,
 		"map": [
 			"###################",
@@ -73,7 +74,7 @@ const LEVELS := [
 			"###.#.###.#.#.###.#",
 			"#o..#...L.#...#...#",
 			"#.#####.#.#####.#.#",
-			"#...M...#..H..M.#.#",
+			"#...M...#..H....#.#",
 			"#.#####.#####.#.#.#",
 			"#.....#...o...#...#",
 			"#####.#.#####.#####",
@@ -81,8 +82,8 @@ const LEVELS := [
 			"###################",
 		],
 		"intro": [
-			"Ground floor. The main gate has a long-range radio relay - our only way to call for help.",
-			"Find the gate KEYCARD, then HOLD E at the gate to send the distress call. It takes a few seconds, so make sure nothing's following you.",
+			"Ground floor. The emergency phone is in the locked booth by the main gate - our only line to the outside.",
+			"Find the KEYCARD for the phone booth, then HOLD E on the phone to call for help. It takes a few seconds to connect, so make sure nothing's following you.",
 		],
 	},
 ]

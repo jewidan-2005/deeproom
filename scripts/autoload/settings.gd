@@ -12,6 +12,7 @@ var fullscreen: bool = false
 var head_bob: bool = true
 var operator_hints: bool = true
 var best_score: int = 0
+var last_difficulty: String = "normal"   # pre-selected in the difficulty picker
 
 
 func _ready() -> void:
@@ -57,6 +58,7 @@ func load_settings() -> void:
 	head_bob = bool(cfg.get_value("video", "head_bob", head_bob))
 	operator_hints = bool(cfg.get_value("gameplay", "operator_hints", operator_hints))
 	best_score = int(cfg.get_value("records", "best_score", best_score))
+	last_difficulty = str(cfg.get_value("gameplay", "last_difficulty", last_difficulty))
 
 
 func save_settings() -> void:
@@ -67,6 +69,7 @@ func save_settings() -> void:
 	cfg.set_value("video", "head_bob", head_bob)
 	cfg.set_value("gameplay", "operator_hints", operator_hints)
 	cfg.set_value("records", "best_score", best_score)
+	cfg.set_value("gameplay", "last_difficulty", last_difficulty)
 	cfg.save(PATH)
 
 
